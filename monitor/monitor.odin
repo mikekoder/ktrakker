@@ -36,17 +36,17 @@ package monitor
 	    monitor.stop() // optional; only needed for a clean shutdown
 */
 
+import wl "../wl"
+import "base:runtime"
 import "core:c"
 import "core:c/libc"
-import "base:runtime"
 import "core:sync"
 import "core:sys/posix"
 import "core:time"
-import wl "../wl"
 
 IDLE_DEFAULT_MS :: u32(600_000) // 10 minutes
 
-MAX_TITLE   :: 256
+MAX_TITLE :: 256
 MAX_ENTRIES :: 4096
 MAX_WINDOWS :: 512
 
@@ -70,36 +70,32 @@ Entry :: struct {
 // =============================================================================
 
 Shared :: struct {
-	mtx: sync.Mutex,
-
-	running:        bool,
-	stop_requested: bool,
-
-	afk:             bool,
-	active_title:    [MAX_TITLE]u8,
+	mtx:              sync.Mutex,
+	running:          bool,
+	stop_requested:   bool,
+	afk:              bool,
+	active_title:     [MAX_TITLE]u8,
 	active_title_len: int,
-
-	entries:     [MAX_ENTRIES]Entry,
-	entry_head:  int, // index of the oldest entry (ring buffer)
-	entry_count: int,
-
-	debug_iters:   i64,
-	debug_last_rc: c.int,
-	debug_err:     c.int,
+	entries:          [MAX_ENTRIES]Entry,
+	entry_head:       int, // index of the oldest entry (ring buffer)
+	entry_count:      int,
+	debug_iters:      i64,
+	debug_last_rc:    c.int,
+	debug_err:        c.int,
 }
 
 g: Shared
 
 // wayland handles — touched only by start/stop (sequentially) and then by the
 // dispatch thread; not under the mutex.
-g_display:     wl.Wl_Display
-g_thread:      posix.pthread_t
-g_registry:    wl.Wl_Proxy
-g_mgr:         wl.Wl_Proxy
-g_notifier:    wl.Wl_Proxy
-g_seat:        wl.Wl_Proxy
-g_idle_notif:  wl.Wl_Proxy
-g_idle_ms:     u32 = IDLE_DEFAULT_MS
+g_display: wl.Wl_Display
+g_thread: posix.pthread_t
+g_registry: wl.Wl_Proxy
+g_mgr: wl.Wl_Proxy
+g_notifier: wl.Wl_Proxy
+g_seat: wl.Wl_Proxy
+g_idle_notif: wl.Wl_Proxy
+g_idle_ms: u32 = IDLE_DEFAULT_MS
 
 // per-window bookkeeping — dispatch thread only
 Window_Rec :: struct {
@@ -108,9 +104,9 @@ Window_Rec :: struct {
 	title_len: int,
 	active:    bool,
 }
-g_windows:     [MAX_WINDOWS]Window_Rec
-g_seen_ids:    [4096]u32
-g_seen_count:  int
+g_windows: [MAX_WINDOWS]Window_Rec
+g_seen_ids: [4096]u32
+g_seen_count: int
 
 // =============================================================================
 // public API
@@ -144,7 +140,7 @@ start :: proc(idle_timeout_ms: u32 = IDLE_DEFAULT_MS) -> bool {
 	wl.wl_display_flush(display)
 	wl.wl_display_roundtrip(display)
 
-	g_display  = display
+	g_display = display
 	g_registry = registry
 
 	sync.mutex_lock(&g.mtx)
@@ -241,7 +237,10 @@ format_time :: proc(unix_time: i64, buf: []u8) -> string {
 
 dispatch_thread :: proc "c" (arg: rawptr) -> rawptr {
 	context = runtime.default_context()
-	poll_timeout: wl.Timespec = {sec = 0, nsec = 100_000_000} // 100ms
+	poll_timeout: wl.Timespec = {
+		sec  = 0,
+		nsec = 100_000_000,
+	} 	// 100ms
 	for {
 		wl.wl_display_flush(g_display)
 		rc := wl.wl_display_dispatch_timeout(g_display, &poll_timeout)
@@ -286,7 +285,7 @@ copy_title :: proc(dst: ^[MAX_TITLE]u8, src: cstring) -> int {
 
 mem_copy :: proc(dst: ^[MAX_TITLE]u8, src: cstring, n: int) {
 	p := cast([^]u8)src
-	for i in 0..<n {
+	for i in 0 ..< n {
 		dst[i] = p[i]
 	}
 }
@@ -300,11 +299,11 @@ append_log :: proc(kind: Entry_Kind, title: ^[MAX_TITLE]u8, title_len: int) {
 	sync.mutex_lock(&g.mtx)
 	idx := (g.entry_head + g.entry_count) % MAX_ENTRIES
 	e := &g.entries[idx]
-	for i in 0..<MAX_TITLE {
+	for i in 0 ..< MAX_TITLE {
 		e.title[i] = 0
 	}
 	if title != nil {
-		for i in 0..<title_len {
+		for i in 0 ..< title_len {
 			e.title[i] = title[i]
 		}
 	}
@@ -323,7 +322,7 @@ append_log :: proc(kind: Entry_Kind, title: ^[MAX_TITLE]u8, title_len: int) {
 // publish_active updates the shared "current window" state and logs the change.
 publish_active :: proc(rec: ^Window_Rec) {
 	sync.mutex_lock(&g.mtx)
-	for i in 0..<rec.title_len {
+	for i in 0 ..< rec.title_len {
 		g.active_title[i] = rec.title[i]
 	}
 	g.active_title_len = rec.title_len
@@ -341,12 +340,12 @@ clear_active_if :: proc(rec: ^Window_Rec) {
 }
 
 window_rec_for :: proc(proxy: wl.Wl_Proxy) -> ^Window_Rec {
-	for i in 0..<MAX_WINDOWS {
+	for i in 0 ..< MAX_WINDOWS {
 		if g_windows[i].proxy == proxy {
 			return &g_windows[i]
 		}
 	}
-	for i in 0..<MAX_WINDOWS {
+	for i in 0 ..< MAX_WINDOWS {
 		if rawptr(g_windows[i].proxy) == nil {
 			g_windows[i] = {}
 			g_windows[i].proxy = proxy
@@ -357,7 +356,7 @@ window_rec_for :: proc(proxy: wl.Wl_Proxy) -> ^Window_Rec {
 }
 
 mark_seen :: proc(id: u32) -> bool {
-	for i in 0..<g_seen_count {
+	for i in 0 ..< g_seen_count {
 		if g_seen_ids[i] == id {
 			return false
 		}
@@ -373,16 +372,37 @@ mark_seen :: proc(id: u32) -> bool {
 // Wayland callbacks (dispatch thread / start's roundtrips)
 // =============================================================================
 
-registry_global :: proc "c" (data: rawptr, registry: wl.Wl_Proxy, name: u32, interface: cstring, version: u32) {
+registry_global :: proc "c" (
+	data: rawptr,
+	registry: wl.Wl_Proxy,
+	name: u32,
+	interface: cstring,
+	version: u32,
+) {
 	context = runtime.default_context()
 
 	if libc.strcmp(interface, "org_kde_plasma_window_management") == 0 {
-		g_mgr = wl.bind_global(registry, name, &wl.PWM_INTERFACE, min(version, wl.SUPPORTED_PWM_VERSION))
+		g_mgr = wl.bind_global(
+			registry,
+			name,
+			&wl.PWM_INTERFACE,
+			min(version, wl.SUPPORTED_PWM_VERSION),
+		)
 		wl.add_pwm_listener(g_mgr, &pwm_listener, nil)
 	} else if libc.strcmp(interface, "ext_idle_notifier_v1") == 0 {
-		g_notifier = wl.bind_global(registry, name, &wl.EXT_IDLE_NOTIFIER_V1_INTERFACE, min(version, wl.SUPPORTED_EXT_IDLE_VERSION))
+		g_notifier = wl.bind_global(
+			registry,
+			name,
+			&wl.EXT_IDLE_NOTIFIER_V1_INTERFACE,
+			min(version, wl.SUPPORTED_EXT_IDLE_VERSION),
+		)
 	} else if libc.strcmp(interface, "wl_seat") == 0 {
-		g_seat = wl.bind_global(registry, name, &wl.WL_SEAT_INTERFACE, min(version, wl.SUPPORTED_SEAT_VERSION))
+		g_seat = wl.bind_global(
+			registry,
+			name,
+			&wl.WL_SEAT_INTERFACE,
+			min(version, wl.SUPPORTED_SEAT_VERSION),
+		)
 	}
 
 	if rawptr(g_notifier) != nil && rawptr(g_seat) != nil && rawptr(g_idle_notif) == nil {
@@ -429,7 +449,12 @@ pwm_window :: proc "c" (data: rawptr, mgr: wl.Wl_Proxy, internal_id: u32) {
 	}
 }
 
-pwm_window_with_uuid :: proc "c" (data: rawptr, mgr: wl.Wl_Proxy, internal_id: u32, uuid: cstring) {
+pwm_window_with_uuid :: proc "c" (
+	data: rawptr,
+	mgr: wl.Wl_Proxy,
+	internal_id: u32,
+	uuid: cstring,
+) {
 	context = runtime.default_context()
 	if mark_seen(internal_id) {
 		win := wl.get_window_by_uuid(mgr, uuid)
@@ -447,11 +472,12 @@ pw_title_changed :: proc "c" (data: rawptr, win: wl.Wl_Proxy, title: cstring) {
 	if rec.active {
 		// update the "current window" display, but do not spam the log
 		sync.mutex_lock(&g.mtx)
-		for i in 0..<rec.title_len {
+		for i in 0 ..< rec.title_len {
 			g.active_title[i] = rec.title[i]
 		}
 		g.active_title_len = rec.title_len
 		sync.mutex_unlock(&g.mtx)
+		append_log(.Window, &rec.title, rec.title_len)
 	}
 }
 
@@ -473,7 +499,7 @@ pw_state_changed :: proc "c" (data: rawptr, win: wl.Wl_Proxy, flags: u32) {
 	rec.active = (flags & wl.PWM_STATE_ACTIVE) != 0
 	if rec.active && !was_active {
 		// exactly one window is active at a time
-		for i in 0..<MAX_WINDOWS {
+		for i in 0 ..< MAX_WINDOWS {
 			if &g_windows[i] != rec {
 				g_windows[i].active = false
 			}
@@ -501,33 +527,52 @@ pw_virtual_desktop_changed :: proc "c" (data: rawptr, win: wl.Wl_Proxy, number: 
 pw_themed_icon_name_changed :: proc "c" (data: rawptr, win: wl.Wl_Proxy, name: cstring) {}
 pw_initial_state :: proc "c" (data: rawptr, win: wl.Wl_Proxy) {}
 pw_parent_window :: proc "c" (data: rawptr, win: wl.Wl_Proxy, parent: wl.Wl_Proxy) {}
-pw_geometry :: proc "c" (data: rawptr, win: wl.Wl_Proxy, x: i32, y: i32, width: u32, height: u32) {}
+pw_geometry :: proc "c" (
+	data: rawptr,
+	win: wl.Wl_Proxy,
+	x: i32,
+	y: i32,
+	width: u32,
+	height: u32,
+) {}
 pw_icon_changed :: proc "c" (data: rawptr, win: wl.Wl_Proxy) {}
 pw_pid_changed :: proc "c" (data: rawptr, win: wl.Wl_Proxy, pid: u32) {}
 pw_virtual_desktop_entered :: proc "c" (data: rawptr, win: wl.Wl_Proxy, desktop_id: cstring) {}
 pw_virtual_desktop_left :: proc "c" (data: rawptr, win: wl.Wl_Proxy, desktop_id: cstring) {}
-pw_application_menu :: proc "c" (data: rawptr, win: wl.Wl_Proxy, service_name: cstring, object_path: cstring) {}
+pw_application_menu :: proc "c" (
+	data: rawptr,
+	win: wl.Wl_Proxy,
+	service_name: cstring,
+	object_path: cstring,
+) {}
 pw_activity_entered :: proc "c" (data: rawptr, win: wl.Wl_Proxy, activity_id: cstring) {}
 pw_activity_left :: proc "c" (data: rawptr, win: wl.Wl_Proxy, activity_id: cstring) {}
 pw_resource_name_changed :: proc "c" (data: rawptr, win: wl.Wl_Proxy, resource_name: cstring) {}
-pw_client_geometry :: proc "c" (data: rawptr, win: wl.Wl_Proxy, x: i32, y: i32, width: u32, height: u32) {}
+pw_client_geometry :: proc "c" (
+	data: rawptr,
+	win: wl.Wl_Proxy,
+	x: i32,
+	y: i32,
+	width: u32,
+	height: u32,
+) {}
 pw_mapped :: proc "c" (data: rawptr, win: wl.Wl_Proxy) {}
 
 // =============================================================================
 // listener structs (field order == event opcode order)
 // =============================================================================
 
-registry_listener := wl.Registry_Listener{
+registry_listener := wl.Registry_Listener {
 	global        = registry_global,
 	global_remove = registry_global_remove,
 }
 
-idle_listener := wl.Idle_Notification_Listener{
+idle_listener := wl.Idle_Notification_Listener {
 	idled   = idle_idled,
 	resumed = idle_resumed,
 }
 
-pwm_listener := wl.Pwm_Listener{
+pwm_listener := wl.Pwm_Listener {
 	show_desktop_changed        = pwm_show_desktop_changed,
 	window                      = pwm_window,
 	stacking_order_changed      = pwm_stacking_order_changed,
@@ -536,7 +581,7 @@ pwm_listener := wl.Pwm_Listener{
 	stacking_order_changed_2    = pwm_stacking_order_changed_2,
 }
 
-pw_listener := wl.Pw_Listener{
+pw_listener := wl.Pw_Listener {
 	title_changed            = pw_title_changed,
 	app_id_changed           = pw_app_id_changed,
 	state_changed            = pw_state_changed,
