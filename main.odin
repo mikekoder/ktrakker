@@ -2,6 +2,7 @@ package main
 
 import "core:c"
 import "core:fmt"
+import "core:os"
 import "monitor"
 import rl "vendor:raylib"
 
@@ -51,6 +52,8 @@ main :: proc() {
 	list_index: i32 = 0
 	list_active: i32 = 0
 	list_focus: i32 = 0
+
+	create_ktrakker_dir()
 
 	for !rl.WindowShouldClose() {
 		entry_count := monitor.entry_count()
@@ -134,4 +137,18 @@ draw_status_bar :: proc(active_item: cstring, font: rl.Font) {
 		c.int(rl.GuiDefaultProperty.TEXT_WRAP_MODE),
 		c.int(rl.GuiTextWrapMode.TEXT_WRAP_NONE),
 	)
+}
+
+create_ktrakker_dir :: proc() {
+	file_path := fmt.aprintf("{}/.local/share/ktrakker", os.get_env("HOME", context.allocator))
+	if os.exists(file_path) {
+		return
+	}
+	data := os.get_env("XDG_DATA_HOME", context.allocator)
+	if data == "" {
+		home := os.get_env("HOME", context.allocator)
+		data = fmt.aprintf("{}/.local/share", home)
+	}
+	dir := fmt.aprintf("{}/ktrakker", data)
+	os.make_directory_all(dir)
 }
