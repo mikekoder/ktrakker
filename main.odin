@@ -4,8 +4,6 @@ import "core:c"
 import "core:fmt"
 import "core:os"
 import "core:time"
-import "core:time/datetime"
-import "core:time/timezone"
 import "monitor"
 import rl "vendor:raylib"
 
@@ -13,6 +11,9 @@ THEME_DEFAULT_BG :: rl.Color{41, 44, 51, 255}
 THEME_DEFAULT_TEXT :: rl.Color{194, 200, 208, 255}
 THEME_PRESSED_BG :: rl.Color{172, 60, 60, 255}
 THEME_PRESSED_TEXT :: rl.Color{222, 222, 222, 255}
+
+FONT_RAW :: #load("./fonts/NerdwandMono-Regular.ttf")
+STYLE_RAW :: #load("./styles/genesis/style_genesis.rgs")
 
 Menu_State :: enum {
 	TRACKER,
@@ -26,14 +27,19 @@ main :: proc() {
 
 	rl.SetExitKey(nil)
 
-	rl.GuiLoadStyle(cstring("./styles/genesis/style_genesis.rgs"))
+	style_bytes: []u8 = STYLE_RAW
+	rl.GuiLoadStyleFromMemory(&style_bytes[0], c.int(len(style_bytes)))
+
+	font_bytes: []u8 = FONT_RAW
 
 	cps := make([]rune, 0x25FF - 32 + 1)
 	for i in 0 ..< len(cps) {
 		cps[i] = rune(32 + i)
 	}
-	font := rl.LoadFontEx(
-		"./fonts/NerdwandMono-Regular.ttf",
+	font := rl.LoadFontFromMemory(
+		".ttf",
+		&font_bytes[0],
+		c.int(len(font_bytes)),
 		16,
 		cast([^]rune)raw_data(cps),
 		c.int(len(cps)),
