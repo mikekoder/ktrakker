@@ -316,6 +316,11 @@ append_log :: proc(kind: Entry_Kind, title: ^[MAX_TITLE]u8, title_len: int) {
 		e.title[i] = 0
 	}
 	if title != nil {
+		check_title := string(title[:title_len])
+		if check_title == "plasmashell" || check_title == "KTrakker" {
+			sync.mutex_unlock(&g.mtx)
+			return
+		}
 		for i in 0 ..< title_len {
 			e.title[i] = title[i]
 		}

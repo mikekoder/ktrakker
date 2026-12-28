@@ -11,9 +11,16 @@ import rl "vendor:raylib"
 
 THEME_DEFAULT_BG :: rl.Color{41, 44, 51, 255}
 THEME_DEFAULT_TEXT :: rl.Color{194, 200, 208, 255}
+THEME_PRESSED_BG :: rl.Color{172, 60, 60, 255}
+THEME_PRESSED_TEXT :: rl.Color{222, 222, 222, 255}
+
+Menu_State :: enum {
+	TRACKER,
+	INFO,
+}
 
 main :: proc() {
-	rl.InitWindow(640, 640, "KTrakker")
+	rl.InitWindow(640, 360, "KTrakker")
 
 	rl.SetTargetFPS(60)
 
@@ -38,11 +45,6 @@ main :: proc() {
 		c.int(rl.GuiControlProperty.TEXT_ALIGNMENT),
 		c.int(rl.GuiTextAlignment.TEXT_ALIGN_LEFT),
 	)
-	rl.GuiSetStyle(
-		.STATUSBAR,
-		c.int(rl.GuiDefaultProperty.TEXT_WRAP_MODE),
-		c.int(rl.GuiTextWrapMode.TEXT_WRAP_WORD),
-	)
 
 	monitor.start(monitor.IDLE_DEFAULT_MS)
 
@@ -50,7 +52,7 @@ main :: proc() {
 	seen := 0
 	win_title_buf: []u8
 
-	list_rec := rl.Rectangle{5, 30, 600, 280}
+	list_rec := rl.Rectangle{5, 30, 630, 280}
 	list_cstring := make([dynamic]cstring, 0, monitor.MAX_ENTRIES)
 	list_index: i32 = 0
 	list_active: i32 = 0
@@ -62,15 +64,19 @@ main :: proc() {
 	today := monitor.format_date(unix_now, date_buf[:])
 	file := create_todays_tracking_file(dir, today)
 
+	menu_state: Menu_State = .TRACKER
+
 	for !rl.WindowShouldClose() {
+		hovering := false
+
 		entry_count := monitor.entry_count()
 		for i in seen ..< entry_count {
 			if !monitor.entry(i, &e) {
 				continue
 			}
 			time_buf: [16]u8
-			time_formatted := monitor.format_time(e.unix_time, time_buf[:])
 			title := "AFK" if e.kind == .AFK else string(e.title[:e.title_len])
+			time_formatted := monitor.format_time(e.unix_time, time_buf[:])
 			list_item := fmt.caprintf("%s: %s", time_formatted, title)
 			if file != nil {
 				os.write_string(file, string(list_item))
@@ -83,66 +89,77 @@ main :: proc() {
 		rl.BeginDrawing()
 		rl.ClearBackground(THEME_DEFAULT_BG)
 
-		rl.DrawTextEx(font, "Time Tracking", rl.Vector2{5, 5}, 16, 2, THEME_DEFAULT_TEXT)
+		if menu_state == .TRACKER {
+			rl.DrawTextEx(font, "Time Tracking", rl.Vector2{5, 5}, 16, 2, THEME_DEFAULT_TEXT)
 
-		if len(list_cstring) > 0 {
-			rl.GuiListViewEx(
-				list_rec,
-				&list_cstring[0],
-				i32(entry_count),
-				&list_index,
-				&list_active,
-				&list_focus,
-			)
+			if len(list_cstring) > 0 {
+				rl.GuiListViewEx(
+					list_rec,
+					&list_cstring[0],
+					i32(entry_count),
+					&list_index,
+					&list_active,
+					&list_focus,
+				)
+			} else {
+				rl.DrawTextEx(
+					font,
+					"Waiting for activity...",
+					rl.Vector2{10, 40},
+					16,
+					2,
+					THEME_DEFAULT_TEXT,
+				)
+			}
+
+			if list_active >= 0 && list_active < i32(entry_count) {
+				if gui_button(
+					rl.Rectangle{5, 320, 120, 30},
+					rl.GuiIconText(.ICON_FILE_COPY, "Clipboard"),
+					&hovering,
+					font,
+					"Copy selected list item",
+				) {
+					rl.SetClipboardText(list_cstring[list_active])
+				}
+			}
+
+			if gui_button(
+				rl.Rectangle{f32(rl.GetScreenWidth() - 120 - 6), 320, 120, 30},
+				rl.GuiIconText(.ICON_INFO, "INFO"),
+				&hovering,
+				font,
+			) {
+				menu_state = .INFO
+			}
 		} else {
+			if gui_button(
+				rl.Rectangle{f32(rl.GetScreenWidth() - 76), 5, 70, 40},
+				rl.GuiIconText(.ICON_EXIT, "Back"),
+				&hovering,
+				font,
+			) {
+				menu_state = .TRACKER
+			}
+			rl.DrawTextEx(font, "Info", rl.Vector2{5, 5}, 16, 2, THEME_DEFAULT_TEXT)
+
 			rl.DrawTextEx(
 				font,
-				"Waiting for activity...",
-				rl.Vector2{10, 40},
+				"Activity files are saved at $HOME/.local/share/ktrakker/",
+				rl.Vector2{5, 65},
 				16,
 				2,
 				THEME_DEFAULT_TEXT,
 			)
 		}
 
-		if list_active >= 0 && len(list_cstring) > 0 {
-			draw_status_bar(list_cstring[list_active], font)
-		}
-
+		rl.SetMouseCursor(hovering ? .POINTING_HAND : .DEFAULT)
 		rl.EndDrawing()
 	}
 
 	monitor.stop()
 
 	rl.CloseWindow()
-}
-
-draw_status_bar :: proc(active_item: cstring, font: rl.Font) {
-	rl.GuiSetStyle(
-		.DEFAULT,
-		c.int(rl.GuiDefaultProperty.TEXT_WRAP_MODE),
-		c.int(rl.GuiTextWrapMode.TEXT_WRAP_WORD),
-	)
-	rl.GuiSetStyle(
-		.DEFAULT,
-		c.int(rl.GuiDefaultProperty.TEXT_ALIGNMENT_VERTICAL),
-		c.int(rl.GuiTextAlignmentVertical.TEXT_ALIGN_TOP),
-	)
-	status_bar_width := f32(rl.GetScreenWidth()) - 40
-	text_size := rl.MeasureTextEx(font, active_item, 16, 2)
-	lines := max(1, int(text_size.x / (status_bar_width - 12)) + 1)
-	status_bar_height := f32(lines) * (text_size.y + 2) + 22
-	rl.GuiStatusBar(rl.Rectangle{5, 320, status_bar_width, status_bar_height}, active_item)
-	rl.GuiSetStyle(
-		.DEFAULT,
-		c.int(rl.GuiDefaultProperty.TEXT_ALIGNMENT_VERTICAL),
-		c.int(rl.GuiTextAlignmentVertical.TEXT_ALIGN_MIDDLE),
-	)
-	rl.GuiSetStyle(
-		.DEFAULT,
-		c.int(rl.GuiDefaultProperty.TEXT_WRAP_MODE),
-		c.int(rl.GuiTextWrapMode.TEXT_WRAP_NONE),
-	)
 }
 
 create_ktrakker_dir :: proc() -> string {
@@ -164,4 +181,43 @@ create_todays_tracking_file :: proc(dir, today: string) -> ^os.File {
 		fmt.eprintln("could not open log: ", file_err)
 	}
 	return file
+}
+
+gui_button :: proc(
+	bounds: rl.Rectangle,
+	text: cstring,
+	hovering: ^bool,
+	font: rl.Font,
+	hover_message: cstring = "",
+) -> bool {
+	result := rl.GuiButton(bounds, text)
+	if rl.CheckCollisionPointRec(rl.GetMousePosition(), bounds) {
+		hovering^ = true
+		if len(hover_message) > 0 {
+			text_size := rl.MeasureTextEx(font, hover_message, 16, 2)
+			mouse_pos := rl.GetMousePosition()
+			tooltip_posx := mouse_pos.x - 50
+			if mouse_pos.x < 60 {
+				tooltip_posx = 5
+			} else if mouse_pos.x > 580 {
+				tooltip_posx = 640 - (text_size.x + 25)
+			}
+			tooltip_rect := rl.Rectangle {
+				tooltip_posx,
+				mouse_pos.y - 30,
+				text_size.x + 20,
+				text_size.y + 10,
+			}
+			rl.DrawRectangleRec(tooltip_rect, THEME_PRESSED_BG)
+			rl.DrawTextEx(
+				font,
+				hover_message,
+				rl.Vector2{tooltip_rect.x + 10, tooltip_rect.y + 5},
+				16,
+				2,
+				THEME_PRESSED_TEXT,
+			)
+		}
+	}
+	return result
 }
