@@ -32,7 +32,7 @@
      inkscape:window-x="0"
      inkscape:window-y="0"
      inkscape:window-maximized="1"
-     inkscape:current-layer="layer3" />
+     inkscape:current-layer="layer2" />
   <defs
      id="defs1">
     <clipPath
@@ -105,14 +105,14 @@
      inkscape:label="fg 2"
      style="fill:url(#linearGradient2);fill-opacity:1">
     <rect
-       style="fill:none;fill-opacity:1;stroke:#ac3c3c;stroke-width:0.334264;stroke-opacity:1"
+       style="fill:none;fill-opacity:1;stroke:#ac3c3c;stroke-width:1.12792;stroke-dasharray:none;stroke-opacity:1"
        id="rect23"
        width="31.340143"
        height="31.725187"
        x="1.2632617"
        y="1.0707396" />
     <rect
-       style="fill:#ac3c3c;fill-opacity:1;stroke:#c2c8d0;stroke-width:0.265;stroke-dasharray:none;stroke-opacity:1"
+       style="fill:#ac3c3c;fill-opacity:1;stroke:none;stroke-width:0.265;stroke-dasharray:none;stroke-opacity:1"
        id="rect2"
        width="25.413137"
        height="21.755186"
