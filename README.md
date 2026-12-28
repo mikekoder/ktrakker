@@ -5,7 +5,7 @@
 A time tracking app built with Odin and Raylib.
 
 Tracks the active window and writes a timestamped log of your activity
-(`~/.local/share/ktrakker/<date>.txt`). After 10 minutes without keyboard or
+(`~/.local/share/ktrakker/<date>.txt`). After 2 minutes without keyboard or
 mouse input it logs an `AFK` entry.
 
 **Requirements:** Linux with a Wayland session. Active-window tracking uses

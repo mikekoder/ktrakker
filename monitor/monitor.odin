@@ -44,7 +44,7 @@ import "core:sync"
 import "core:sys/posix"
 import "core:time"
 
-IDLE_DEFAULT_MS :: u32(600_000) // 10 minutes
+IDLE_DEFAULT_MS :: u32(120_000) // 2 minutes
 
 MAX_TITLE :: 256
 MAX_ENTRIES :: 4096
