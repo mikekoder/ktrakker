@@ -3,6 +3,9 @@ package main
 import "core:c"
 import "core:fmt"
 import "core:os"
+import "core:time"
+import "core:time/datetime"
+import "core:time/timezone"
 import "monitor"
 import rl "vendor:raylib"
 
@@ -53,7 +56,11 @@ main :: proc() {
 	list_active: i32 = 0
 	list_focus: i32 = 0
 
-	create_ktrakker_dir()
+	dir := create_ktrakker_dir()
+	date_buf: [12]u8
+	unix_now := time.time_to_unix(time.now())
+	today := monitor.format_date(unix_now, date_buf[:])
+	file := create_todays_tracking_file(dir, today)
 
 	for !rl.WindowShouldClose() {
 		entry_count := monitor.entry_count()
@@ -61,16 +68,15 @@ main :: proc() {
 			if !monitor.entry(i, &e) {
 				continue
 			}
-			time_buf: [256]u8
+			time_buf: [16]u8
 			time_formatted := monitor.format_time(e.unix_time, time_buf[:])
-			if e.kind == .AFK {
-				append(&list_cstring, fmt.caprintf("%s: %s", time_formatted, "AFK"))
-			} else {
-				append(
-					&list_cstring,
-					fmt.caprintf("%s: %s", time_formatted, string(e.title[:e.title_len])),
-				)
+			title := "AFK" if e.kind == .AFK else string(e.title[:e.title_len])
+			list_item := fmt.caprintf("%s: %s", time_formatted, title)
+			if file != nil {
+				os.write_string(file, string(list_item))
+				os.write_string(file, "\n")
 			}
+			append(&list_cstring, list_item)
 		}
 		seen = max(seen, entry_count)
 
@@ -139,11 +145,7 @@ draw_status_bar :: proc(active_item: cstring, font: rl.Font) {
 	)
 }
 
-create_ktrakker_dir :: proc() {
-	file_path := fmt.aprintf("{}/.local/share/ktrakker", os.get_env("HOME", context.allocator))
-	if os.exists(file_path) {
-		return
-	}
+create_ktrakker_dir :: proc() -> string {
 	data := os.get_env("XDG_DATA_HOME", context.allocator)
 	if data == "" {
 		home := os.get_env("HOME", context.allocator)
@@ -151,4 +153,15 @@ create_ktrakker_dir :: proc() {
 	}
 	dir := fmt.aprintf("{}/ktrakker", data)
 	os.make_directory_all(dir)
+	return dir
+}
+
+create_todays_tracking_file :: proc(dir, today: string) -> ^os.File {
+	file_path := fmt.tprintf("{}/{}.txt", dir, today)
+	fmt.println("file_path", file_path)
+	file, file_err := os.open(file_path, os.O_RDWR | os.O_APPEND | os.O_CREATE)
+	if file_err != nil {
+		fmt.eprintln("could not open log: ", file_err)
+	}
+	return file
 }

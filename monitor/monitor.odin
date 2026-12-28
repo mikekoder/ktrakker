@@ -231,6 +231,19 @@ format_time :: proc(unix_time: i64, buf: []u8) -> string {
 	return string(buf[:int(n)])
 }
 
+format_date :: proc(unix_time: i64, buf: []u8) -> string {
+	if len(buf) == 0 {
+		return ""
+	}
+	t := libc.time_t(unix_time)
+	ltp := libc.localtime(&t)
+	if rawptr(ltp) == nil {
+		return ""
+	}
+	n := libc.strftime(cast([^]c.char)&buf[0], libc.size_t(len(buf)), "%Y-%m-%d", ltp)
+	return string(buf[:int(n)])
+}
+
 // =============================================================================
 // monitor thread
 // =============================================================================
@@ -240,7 +253,7 @@ dispatch_thread :: proc "c" (arg: rawptr) -> rawptr {
 	poll_timeout: wl.Timespec = {
 		sec  = 0,
 		nsec = 100_000_000,
-	} 	// 100ms
+	} // 100ms
 	for {
 		wl.wl_display_flush(g_display)
 		rc := wl.wl_display_dispatch_timeout(g_display, &poll_timeout)
