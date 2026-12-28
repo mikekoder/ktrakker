@@ -42,3 +42,12 @@ Or run straight from the repo:
 - The font and GUI style are embedded in the executable: the build produces a
   single self-contained binary you can run from anywhere.
 
+## License
+
+- Code: [GPL-3.0](LICENSE)
+- [Nordwand Mono](https://github.com/tywr/Nordwand-Mono) font: SIL Open Font
+  License 1.1 (see [fonts/LICENSE-FONT.txt](fonts/LICENSE-FONT.txt))
+- [raylib](https://github.com/raysan5/raylib) and
+  [raygui](https://github.com/raysan5/raygui): zlib license
+
+
