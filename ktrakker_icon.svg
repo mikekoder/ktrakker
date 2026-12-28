@@ -25,8 +25,8 @@
      inkscape:deskcolor="#d1d1d1"
      inkscape:document-units="mm"
      inkscape:zoom="4.1228676"
-     inkscape:cx="92.532684"
-     inkscape:cy="89.379539"
+     inkscape:cx="92.411408"
+     inkscape:cy="89.379538"
      inkscape:window-width="2560"
      inkscape:window-height="1366"
      inkscape:window-x="0"
@@ -105,12 +105,19 @@
      inkscape:label="fg 2"
      style="fill:url(#linearGradient2);fill-opacity:1">
     <rect
-       style="fill:#ac3c3c;fill-opacity:1;stroke-width:0.228857"
+       style="fill:none;fill-opacity:1;stroke:#ac3c3c;stroke-width:0.334264;stroke-opacity:1"
        id="rect23"
-       width="22.91033"
-       height="20.343344"
-       x="5.4781685"
-       y="6.7616615" />
+       width="31.340143"
+       height="31.725187"
+       x="1.2632617"
+       y="1.0707396" />
+    <rect
+       style="fill:#ac3c3c;fill-opacity:1;stroke:#c2c8d0;stroke-width:0.265;stroke-dasharray:none;stroke-opacity:1"
+       id="rect2"
+       width="25.413137"
+       height="21.755186"
+       x="4.2267647"
+       y="6.0557404" />
   </g>
   <g
      inkscape:groupmode="layer"
