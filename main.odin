@@ -58,6 +58,7 @@ main :: proc() {
 	list_active: i32 = 0
 	list_focus: i32 = 0
 
+	home_folder := os.get_env("HOME", context.allocator)
 	dir := create_ktrakker_dir()
 	date_buf: [12]u8
 	unix_now := time.time_to_unix(time.now())
@@ -105,7 +106,7 @@ main :: proc() {
 				rl.DrawTextEx(
 					font,
 					"Waiting for activity...",
-					rl.Vector2{10, 40},
+					rl.Vector2{5, 40},
 					16,
 					2,
 					THEME_DEFAULT_TEXT,
@@ -145,29 +146,39 @@ main :: proc() {
 
 			rl.DrawTextEx(
 				font,
-				"Activity files are saved at $HOME/.local/share/ktrakker/",
+				fmt.caprintf("Activity files are saved at {}/.local/share/ktrakker/", home_folder),
 				rl.Vector2{5, 65},
 				16,
 				2,
 				THEME_DEFAULT_TEXT,
 			)
 
-			rl.DrawTextEx(font, "Get updates at", rl.Vector2{5, 95}, 16, 2, THEME_DEFAULT_TEXT)
+			if gui_button(
+				rl.Rectangle{5, 95, 200, 40},
+				rl.GuiIconText(.ICON_FILE_SAVE_CLASSIC, "Open activities folder"),
+				&hovering,
+				font,
+			) {
+				_, process_err2 := os.process_start(os.Process_Desc{command = {"xdg-open", dir}})
+				if process_err2 != nil {
+					fmt.eprintln("Could not open file: ", process_err2)
+				}
+			}
 
 			if gui_button(
-				rl.Rectangle{5, 115, 130, 40},
+				rl.Rectangle{5, 145, 80, 40},
 				rl.GuiIconText(.ICON_LINK_BOXES, "Github"),
 				&hovering,
 				font,
 				"https://github.com/mikekoder/ktrakker",
 			) {
-				_, err := os.process_start(
+				_, process_err1 := os.process_start(
 					os.Process_Desc {
 						command = {"xdg-open", "https://github.com/mikekoder/ktrakker"},
 					},
 				)
-				if err != nil {
-					fmt.eprintln("Could not open link: ", err)
+				if process_err1 != nil {
+					fmt.eprintln("Could not open link: ", process_err1)
 				}
 			}
 		}
