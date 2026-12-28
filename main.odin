@@ -151,6 +151,25 @@ main :: proc() {
 				2,
 				THEME_DEFAULT_TEXT,
 			)
+
+			rl.DrawTextEx(font, "Get updates at", rl.Vector2{5, 95}, 16, 2, THEME_DEFAULT_TEXT)
+
+			if gui_button(
+				rl.Rectangle{5, 115, 130, 40},
+				rl.GuiIconText(.ICON_LINK_BOXES, "Github"),
+				&hovering,
+				font,
+				"https://github.com/mikekoder/ktrakker",
+			) {
+				_, err := os.process_start(
+					os.Process_Desc {
+						command = {"xdg-open", "https://github.com/mikekoder/ktrakker"},
+					},
+				)
+				if err != nil {
+					fmt.eprintln("Could not open link: ", err)
+				}
+			}
 		}
 
 		rl.SetMouseCursor(hovering ? .POINTING_HAND : .DEFAULT)
