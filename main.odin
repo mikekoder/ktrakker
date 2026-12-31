@@ -14,6 +14,7 @@ THEME_PRESSED_TEXT :: rl.Color{222, 222, 222, 255}
 
 FONT_RAW :: #load("./fonts/NerdwandMono-Regular.ttf")
 STYLE_RAW :: #load("./styles/genesis/style_genesis.rgs")
+ICON_RAW :: #load("./ktrakker_icon.png")
 
 Menu_State :: enum {
 	TRACKER,
@@ -22,6 +23,10 @@ Menu_State :: enum {
 
 main :: proc() {
 	rl.InitWindow(640, 360, "KTrakker")
+	icon_bytes: []u8 = ICON_RAW
+	icon := rl.LoadImageFromMemory(".png", &icon_bytes[0], c.int(len(icon_bytes)))
+	rl.SetWindowIcon(icon)
+	defer rl.UnloadImage(icon)
 
 	rl.SetTargetFPS(60)
 
