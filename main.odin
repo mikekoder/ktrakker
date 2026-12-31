@@ -73,9 +73,11 @@ main :: proc() {
 
 	menu_state: Menu_State = .TRACKER
 
-	for !rl.WindowShouldClose() {
-		hovering := false
+	running := true
+	hidden := false
+	restore_requested := false
 
+	for running {
 		entry_count := monitor.entry_count()
 		for i in seen ..< entry_count {
 			if !monitor.entry(i, &e) {
@@ -93,167 +95,138 @@ main :: proc() {
 		}
 		seen = max(seen, entry_count)
 
-		rl.BeginDrawing()
-		rl.ClearBackground(THEME_DEFAULT_BG)
+		if rl.WindowShouldClose() {
+			rl.SetWindowState(rl.ConfigFlags{.WINDOW_HIDDEN})
+			hidden = true
+		}
 
-		if menu_state == .TRACKER {
-			rl.DrawTextEx(font, "Time Tracking", rl.Vector2{5, 5}, 16, 2, THEME_DEFAULT_TEXT)
+		if restore_requested {
+			rl.ClearWindowState(rl.ConfigFlags{.WINDOW_HIDDEN})
+			restore_requested = false
+			hidden = false
+		}
 
-			if len(list_cstring) > 0 {
-				rl.GuiListViewEx(
-					list_rec,
-					&list_cstring[0],
-					i32(entry_count),
-					&list_index,
-					&list_active,
-					&list_focus,
-				)
+		if !hidden {
+			hovering := false
+
+			rl.BeginDrawing()
+			rl.ClearBackground(THEME_DEFAULT_BG)
+
+			if menu_state == .TRACKER {
+				rl.DrawTextEx(font, "Time Tracking", rl.Vector2{5, 5}, 16, 2, THEME_DEFAULT_TEXT)
+
+				if len(list_cstring) > 0 {
+					rl.GuiListViewEx(
+						list_rec,
+						&list_cstring[0],
+						i32(entry_count),
+						&list_index,
+						&list_active,
+						&list_focus,
+					)
+				} else {
+					rl.DrawTextEx(
+						font,
+						"Waiting for activity...",
+						rl.Vector2{5, 40},
+						16,
+						2,
+						THEME_DEFAULT_TEXT,
+					)
+				}
+
+				if list_active >= 0 && list_active < i32(entry_count) {
+					if gui_button(
+						rl.Rectangle{5, 320, 120, 30},
+						rl.GuiIconText(.ICON_FILE_COPY, "Copy"),
+						&hovering,
+						font,
+						"Copy selected list item",
+					) {
+						rl.SetClipboardText(list_cstring[list_active])
+					}
+				}
+
+				if gui_button(
+					rl.Rectangle{f32(rl.GetScreenWidth() - 120 - 6), 320, 120, 30},
+					rl.GuiIconText(.ICON_INFO, "Info"),
+					&hovering,
+					font,
+				) {
+					menu_state = .INFO
+				}
 			} else {
+				if gui_button(
+					rl.Rectangle{5, 5, 70, 40},
+					rl.GuiIconText(.ICON_ARROW_LEFT, "Back"),
+					&hovering,
+					font,
+				) {
+					menu_state = .TRACKER
+				}
+
+				if gui_button(
+					rl.Rectangle{f32(rl.GetScreenWidth() - 75), 5, 70, 40},
+					rl.GuiIconText(.ICON_EXIT, "EXIT"),
+					&hovering,
+					font,
+				) {
+					running = false
+				}
+
 				rl.DrawTextEx(
 					font,
-					"Waiting for activity...",
-					rl.Vector2{5, 40},
+					fmt.caprintf(
+						"Activity files are saved at {}/.local/share/ktrakker/",
+						home_folder,
+					),
+					rl.Vector2{5, 65},
 					16,
 					2,
 					THEME_DEFAULT_TEXT,
 				)
-			}
 
-			if list_active >= 0 && list_active < i32(entry_count) {
 				if gui_button(
-					rl.Rectangle{5, 320, 120, 30},
-					rl.GuiIconText(.ICON_FILE_COPY, "Clipboard"),
+					rl.Rectangle{5, 95, 200, 40},
+					rl.GuiIconText(.ICON_FILE_SAVE_CLASSIC, "Open activities folder"),
 					&hovering,
 					font,
-					"Copy selected list item",
 				) {
-					rl.SetClipboardText(list_cstring[list_active])
+					_, process_err2 := os.process_start(
+						os.Process_Desc{command = {"xdg-open", dir}},
+					)
+					if process_err2 != nil {
+						fmt.eprintln("Could not open file: ", process_err2)
+					}
+				}
+
+				if gui_button(
+					rl.Rectangle{5, 145, 80, 40},
+					rl.GuiIconText(.ICON_LINK_BOXES, "Github"),
+					&hovering,
+					font,
+					"https://github.com/mikekoder/ktrakker",
+				) {
+					_, process_err1 := os.process_start(
+						os.Process_Desc {
+							command = {"xdg-open", "https://github.com/mikekoder/ktrakker"},
+						},
+					)
+					if process_err1 != nil {
+						fmt.eprintln("Could not open link: ", process_err1)
+					}
 				}
 			}
 
-			if gui_button(
-				rl.Rectangle{f32(rl.GetScreenWidth() - 120 - 6), 320, 120, 30},
-				rl.GuiIconText(.ICON_INFO, "INFO"),
-				&hovering,
-				font,
-			) {
-				menu_state = .INFO
-			}
+			rl.SetMouseCursor(hovering ? .POINTING_HAND : .DEFAULT)
+			rl.EndDrawing()
 		} else {
-			if gui_button(
-				rl.Rectangle{f32(rl.GetScreenWidth() - 76), 5, 70, 40},
-				rl.GuiIconText(.ICON_EXIT, "Back"),
-				&hovering,
-				font,
-			) {
-				menu_state = .TRACKER
-			}
-			rl.DrawTextEx(font, "Info", rl.Vector2{5, 5}, 16, 2, THEME_DEFAULT_TEXT)
-
-			rl.DrawTextEx(
-				font,
-				fmt.caprintf("Activity files are saved at {}/.local/share/ktrakker/", home_folder),
-				rl.Vector2{5, 65},
-				16,
-				2,
-				THEME_DEFAULT_TEXT,
-			)
-
-			if gui_button(
-				rl.Rectangle{5, 95, 200, 40},
-				rl.GuiIconText(.ICON_FILE_SAVE_CLASSIC, "Open activities folder"),
-				&hovering,
-				font,
-			) {
-				_, process_err2 := os.process_start(os.Process_Desc{command = {"xdg-open", dir}})
-				if process_err2 != nil {
-					fmt.eprintln("Could not open file: ", process_err2)
-				}
-			}
-
-			if gui_button(
-				rl.Rectangle{5, 145, 80, 40},
-				rl.GuiIconText(.ICON_LINK_BOXES, "Github"),
-				&hovering,
-				font,
-				"https://github.com/mikekoder/ktrakker",
-			) {
-				_, process_err1 := os.process_start(
-					os.Process_Desc {
-						command = {"xdg-open", "https://github.com/mikekoder/ktrakker"},
-					},
-				)
-				if process_err1 != nil {
-					fmt.eprintln("Could not open link: ", process_err1)
-				}
-			}
+			time.sleep(time.Millisecond * 100)
 		}
-
-		rl.SetMouseCursor(hovering ? .POINTING_HAND : .DEFAULT)
-		rl.EndDrawing()
 	}
+
 
 	monitor.stop()
 
 	rl.CloseWindow()
-}
-
-create_ktrakker_dir :: proc() -> string {
-	data := os.get_env("XDG_DATA_HOME", context.allocator)
-	if data == "" {
-		home := os.get_env("HOME", context.allocator)
-		data = fmt.aprintf("{}/.local/share", home)
-	}
-	dir := fmt.aprintf("{}/ktrakker", data)
-	os.make_directory_all(dir)
-	return dir
-}
-
-create_todays_tracking_file :: proc(dir, today: string) -> ^os.File {
-	file_path := fmt.tprintf("{}/{}.txt", dir, today)
-	fmt.println("file_path", file_path)
-	file, file_err := os.open(file_path, os.O_RDWR | os.O_APPEND | os.O_CREATE)
-	if file_err != nil {
-		fmt.eprintln("could not open log: ", file_err)
-	}
-	return file
-}
-
-gui_button :: proc(
-	bounds: rl.Rectangle,
-	text: cstring,
-	hovering: ^bool,
-	font: rl.Font,
-	hover_message: cstring = "",
-) -> bool {
-	result := rl.GuiButton(bounds, text)
-	if rl.CheckCollisionPointRec(rl.GetMousePosition(), bounds) {
-		hovering^ = true
-		if len(hover_message) > 0 {
-			text_size := rl.MeasureTextEx(font, hover_message, 16, 2)
-			mouse_pos := rl.GetMousePosition()
-			tooltip_posx := mouse_pos.x - 50
-			if mouse_pos.x < 60 {
-				tooltip_posx = 5
-			} else if mouse_pos.x > 580 {
-				tooltip_posx = 640 - (text_size.x + 25)
-			}
-			tooltip_rect := rl.Rectangle {
-				tooltip_posx,
-				mouse_pos.y - 30,
-				text_size.x + 20,
-				text_size.y + 10,
-			}
-			rl.DrawRectangleRec(tooltip_rect, THEME_PRESSED_BG)
-			rl.DrawTextEx(
-				font,
-				hover_message,
-				rl.Vector2{tooltip_rect.x + 10, tooltip_rect.y + 5},
-				16,
-				2,
-				THEME_PRESSED_TEXT,
-			)
-		}
-	}
-	return result
 }
